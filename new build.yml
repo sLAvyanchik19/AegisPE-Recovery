@@ -1,0 +1,78 @@
+name: Build & Publish AegisPE Universal Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-universal-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 1. Сборка 32-битной версии (x86)
+      - name: Set up Python 32-bit (x86)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.7'
+          architecture: 'x86'
+
+      - name: Compile 32-bit EXE (x86)
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller==3.6
+          pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x86" AegisPE_Recovery.pyw
+
+      # 2. Сборка 64-битной версии (x64) для WinPE и новых ОС
+      - name: Set up Python 64-bit (x64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+
+      - name: Compile 64-bit EXE (x64)
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+          pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x64" AegisPE_Recovery.pyw
+
+      # 3. Установка Windows ADK и сборка загрузочного ISO-образа
+      - name: Install Windows ADK & WinPE Add-on
+        run: |
+          winget install --id Microsoft.WindowsADK --silent --accept-package-agreements --accept-source-agreements
+          winget install --id Microsoft.WindowsADK.WinPEAddon --silent --accept-package-agreements --accept-source-agreements
+
+      - name: Build Bootable WinPE ISO
+        shell: cmd
+        run: |
+          call "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\DandISetEnv.bat"
+          copype amd64 C:\WinPE_Build
+          Dism /Mount-Image /ImageFile:"C:\WinPE_Build\media\sources\boot.wim" /index:1 /MountDir:"C:\WinPE_Build\mount"
+          copy dist\AegisPE_Recovery_x64.exe C:\WinPE_Build\mount\Windows\System32\
+          echo wpeinit > C:\WinPE_Build\mount\Windows\System32\startnet.cmd
+          echo AegisPE_Recovery_x64.exe >> C:\WinPE_Build\mount\Windows\System32\startnet.cmd
+          Dism /Unmount-Image /MountDir:"C:\WinPE_Build\mount" /commit
+          MakeWinPEMedia /ISO C:\WinPE_Build AegisPE_Bootable.iso
+
+      # 4. Публикация всех 3 файлов в GitHub Releases
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name || 'v1.0-build' }}
+          name: "AegisPE Recovery Suite ${{ github.ref_name || 'v1.0' }}"
+          body: |
+            ### Состав релиза AegisPE Recovery Suite:
+            - **`AegisPE_Bootable.iso`** — загрузочный образ WinPE (записывать на флешку через **Rufus**).
+            - **`AegisPE_Recovery_x64.exe`** — версия для 64-битных Windows 7 / 8 / 10 / 11.
+            - **`AegisPE_Recovery_x86.exe`** — 32-битная версия для старых систем (x86).
+          files: |
+            dist/AegisPE_Recovery_x86.exe
+            dist/AegisPE_Recovery_x64.exe
+            AegisPE_Bootable.iso
