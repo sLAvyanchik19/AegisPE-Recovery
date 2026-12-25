@@ -56,11 +56,11 @@ jobs:
           call "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\DandISetEnv.bat"
           copype amd64 C:\WinPE_Build
           Dism /Mount-Image /ImageFile:"C:\WinPE_Build\media\sources\boot.wim" /index:1 /MountDir:"C:\WinPE_Build\mount"
-          copy dist\AegisPE_Recovery_x64.exe C:\WinPE_Build\mount\Windows\System32\
+          copy "%GITHUB_WORKSPACE%\dist\AegisPE_Recovery_x64.exe" C:\WinPE_Build\mount\Windows\System32\
           echo wpeinit > C:\WinPE_Build\mount\Windows\System32\startnet.cmd
           echo AegisPE_Recovery_x64.exe >> C:\WinPE_Build\mount\Windows\System32\startnet.cmd
           Dism /Unmount-Image /MountDir:"C:\WinPE_Build\mount" /commit
-          MakeWinPEMedia /ISO C:\WinPE_Build AegisPE_Bootable.iso
+          MakeWinPEMedia /ISO /f C:\WinPE_Build "%GITHUB_WORKSPACE%\AegisPE_Bootable.iso"
 
       # 5. Публикация всех 3 файлов в GitHub Releases
       - name: Publish to GitHub Releases
