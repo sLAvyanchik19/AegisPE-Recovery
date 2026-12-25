@@ -30,7 +30,7 @@ jobs:
           pip install pyinstaller==3.6
           pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x86" AegisPE_Recovery.pyw
 
-      # 2. Сборка 64-битной версии (x64)
+      # 2. Сборка 64-битной версии (x64) для WinPE и новых ОС
       - name: Set up Python 64-bit (x64)
         uses: actions/setup-python@v5
         with:
@@ -49,18 +49,18 @@ jobs:
           choco install windows-adk --params="'/Features:OptionId.DeploymentTools'" -y --no-progress
           choco install windows-adk-winpe -y --no-progress
 
-      # 4. Сборка загрузочного ISO-образа WinPE (правильный порядок ключей MakeWinPEMedia)
+      # 4. Сборка загрузочного ISO-образа WinPE (с обязательным call для .cmd скриптов!)
       - name: Build Bootable WinPE ISO
         shell: cmd
         run: |
           call "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\DandISetEnv.bat"
-          copype amd64 C:\WinPE_Build
+          call copype amd64 C:\WinPE_Build
           Dism /Mount-Image /ImageFile:"C:\WinPE_Build\media\sources\boot.wim" /index:1 /MountDir:"C:\WinPE_Build\mount"
           copy "%GITHUB_WORKSPACE%\dist\AegisPE_Recovery_x64.exe" C:\WinPE_Build\mount\Windows\System32\
           echo wpeinit > C:\WinPE_Build\mount\Windows\System32\startnet.cmd
           echo AegisPE_Recovery_x64.exe >> C:\WinPE_Build\mount\Windows\System32\startnet.cmd
           Dism /Unmount-Image /MountDir:"C:\WinPE_Build\mount" /commit
-          MakeWinPEMedia /ISO C:\WinPE_Build "%GITHUB_WORKSPACE%\AegisPE_Bootable.iso" /f
+          call MakeWinPEMedia /ISO /f C:\WinPE_Build "%GITHUB_WORKSPACE%\AegisPE_Bootable.iso"
           dir "%GITHUB_WORKSPACE%\AegisPE_Bootable.iso"
 
       # 5. Публикация всех 3 файлов в GitHub Releases
