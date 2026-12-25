@@ -30,7 +30,7 @@ jobs:
           pip install pyinstaller==3.6
           pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x86" AegisPE_Recovery.pyw
 
-      # 2. Сборка 64-битной версии (x64)
+      # 2. Сборка 64-битной версии (x64) для WinPE и новых ОС
       - name: Set up Python 64-bit (x64)
         uses: actions/setup-python@v5
         with:
@@ -43,14 +43,11 @@ jobs:
           pip install pyinstaller
           pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x64" AegisPE_Recovery.pyw
 
-      # 3. Установка Windows ADK и WinPE Add-on напрямую через официальный инсталлятор
+      # 3. Установка Windows ADK и WinPE Add-on через Chocolatey
       - name: Install Windows ADK & WinPE Add-on
-        shell: powershell
         run: |
-          Invoke-WebRequest -Uri "https://microsoft.com" -OutFile "adksetup.exe"
-          Start-Process -FilePath ".\adksetup.exe" -ArgumentList "/quiet", "/norestart", "/features", "OptionId.DeploymentTools" -Wait
-          Invoke-WebRequest -Uri "https://microsoft.com" -OutFile "adkwinpesetup.exe"
-          Start-Process -FilePath ".\adkwinpesetup.exe" -ArgumentList "/quiet", "/norestart", "/features", "OptionId.WindowsPreinstallationEnvironment" -Wait
+          choco install windows-adk --params="'/Features:OptionId.DeploymentTools'" -y --no-progress
+          choco install windows-adk-winpe -y --no-progress
 
       # 4. Сборка загрузочного ISO-образа WinPE
       - name: Build Bootable WinPE ISO
@@ -76,7 +73,7 @@ jobs:
             - **`AegisPE_Bootable.iso`** — загрузочный образ WinPE (записывать на флешку через **Rufus**).
             - **`AegisPE_Recovery_x64.exe`** — версия для 64-битных Windows 7 / 8 / 10 / 11.
             - **`AegisPE_Recovery_x86.exe`** — 32-битная версия для старых систем (x86).
-          files: | 
+          files: |
             dist/AegisPE_Recovery_x86.exe
             dist/AegisPE_Recovery_x64.exe
             AegisPE_Bootable.iso
