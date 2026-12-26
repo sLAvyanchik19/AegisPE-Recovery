@@ -17,7 +17,31 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 1. Сборка 32-битной версии (x86)
+      # 0. Генерация фирменной иконки щита (icon.ico) прямо при сборке
+      - name: Generate Corporate Shield Icon (icon.ico)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: 'x64'
+
+      - name: Draw Icon
+        run: |
+          pip install pillow
+          python -c "
+          from PIL import Image, ImageDraw
+          size = 256
+          img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+          draw = ImageDraw.Draw(img)
+          shield = [(128, 12), (228, 52), (228, 132), (128, 244), (28, 132), (28, 52)]
+          draw.polygon(shield, fill='#0D47A1', outline='#64B5F6')
+          inner = [(128, 28), (212, 62), (212, 128), (128, 224), (44, 128), (44, 62)]
+          draw.polygon(inner, fill='#141E28')
+          draw.rectangle([114, 76, 142, 168], fill='#3FB950')
+          draw.rectangle([82, 108, 174, 136], fill='#3FB950')
+          img.save('icon.ico', format='ICO', sizes=[(16,16), (32,32), (48,48), (64,64), (128,128), (256,256)])
+          "
+
+      # 1. Сборка 32-битной версии (x86) с иконкой
       - name: Set up Python 32-bit (x86)
         uses: actions/setup-python@v5
         with:
@@ -28,9 +52,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pyinstaller==3.6
-          pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x86" AegisPE_Recovery.pyw
+          pyinstaller --noconsole --onefile --uac-admin --icon=icon.ico --name "AegisPE_Recovery_x86" AegisPE_Recovery.pyw
 
-      # 2. Сборка 64-битной версии (x64) для WinPE и новых ОС
+      # 2. Сборка 64-битной версии (x64) с иконкой
       - name: Set up Python 64-bit (x64)
         uses: actions/setup-python@v5
         with:
@@ -41,7 +65,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pyinstaller
-          pyinstaller --noconsole --onefile --uac-admin --name "AegisPE_Recovery_x64" AegisPE_Recovery.pyw
+          pyinstaller --noconsole --onefile --uac-admin --icon=icon.ico --name "AegisPE_Recovery_x64" AegisPE_Recovery.pyw
 
       # 3. Установка Windows ADK и WinPE Add-on
       - name: Install Windows ADK & WinPE Add-on
@@ -49,7 +73,7 @@ jobs:
           choco install windows-adk --params="'/Features:OptionId.DeploymentTools'" -y --no-progress
           choco install windows-adk-winpe -y --no-progress
 
-      # 4. Сборка загрузочного ISO-образа WinPE (с обязательным call для .cmd скриптов!)
+      # 4. Сборка загрузочного ISO-образа WinPE
       - name: Build Bootable WinPE ISO
         shell: cmd
         run: |
@@ -61,14 +85,14 @@ jobs:
           echo AegisPE_Recovery_x64.exe >> C:\WinPE_Build\mount\Windows\System32\startnet.cmd
           Dism /Unmount-Image /MountDir:"C:\WinPE_Build\mount" /commit
           call MakeWinPEMedia /ISO /f C:\WinPE_Build "%GITHUB_WORKSPACE%\AegisPE_Bootable.iso"
-          dir "%GITHUB_WORKSPACE%\AegisPE_Bootable.iso"
 
       # 5. Публикация всех 3 файлов в GitHub Releases
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name || 'v1.0-build' }}
-          name: "AegisPE Recovery Suite ${{ github.ref_name || 'v1.0' }}"
+          tag_name: ${{ github.ref_name || 'v1.1' }}
+          name: "AegisPE Recovery Suite ${{ github.ref_name || 'v1.1' }}"
+          overwrite_files: true
           body: |
             ### Состав релиза AegisPE Recovery Suite:
             - **`AegisPE_Bootable.iso`** — загрузочный образ WinPE (записывать на флешку через **Rufus**).
